@@ -13,7 +13,8 @@
  *
  * - Ctrl+Shift+G — open the grid / add another pane.
  * - Drag the divider between panes to resize.
- * - Each pane header: channel switcher + close.
+ * - Each pane header: channel switcher, pop-out, close.
+ * - Pop-out detaches a pane into a floating, always-on-top OS window.
  */
 
 import "./style.css";
@@ -23,6 +24,7 @@ import { FluxDispatcher } from "@webpack/common";
 import definePlugin, { OptionType } from "@utils/types";
 
 import { ChatGridRoot } from "./components";
+import { closeAllPopouts } from "./popout";
 import * as store from "./store";
 
 function onKeyDown(e: KeyboardEvent) {
@@ -122,6 +124,7 @@ const plugin = definePlugin({
         FluxDispatcher.unsubscribe("CHANNEL_SELECT", onChannelSelect);
         accentStyle?.remove();
         accentStyle = null;
+        closeAllPopouts();
         store.closeGrid();
     },
 });

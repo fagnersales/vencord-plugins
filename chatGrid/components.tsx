@@ -10,6 +10,7 @@
 import ErrorBoundary from "@components/ErrorBoundary";
 import { ChannelStore, FluxDispatcher, useEffect, useState } from "@webpack/common";
 
+import { popOut } from "./popout";
 import * as store from "./store";
 
 /* ------------------------------------------------------------------ state -- */
@@ -91,6 +92,17 @@ function CloseIcon() {
     );
 }
 
+function PopOutIcon() {
+    return (
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+                fill="currentColor"
+                d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"
+            />
+        </svg>
+    );
+}
+
 function SearchIcon() {
     return (
         <svg className="vcg-empty-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">
@@ -127,12 +139,22 @@ function EmptyPane({ index, isFocused }: { index: number; isFocused: boolean; })
 
 /* ---------------------------------------------------------------- header -- */
 
-function PaneHeader({ id, index }: { id: string | null; index: number; }) {
+function PaneHeader({ id, index, ConnectedChannel }: {
+    id: string | null; index: number; ConnectedChannel: any;
+}) {
     return (
         <div className="vcg-head">
             {id
                 ? <Switcher paneIndex={index} channelId={id} />
                 : <span className="vcg-sw-label vcg-head-newlabel">New pane</span>}
+            {id && (
+                <button
+                    className="vcg-head-btn"
+                    title="Pop out into a floating window"
+                    aria-label="Pop out pane"
+                    onClick={() => { if (popOut(id, ConnectedChannel)) store.closePane(index); }}
+                ><PopOutIcon /></button>
+            )}
             <button
                 className="vcg-head-btn vcg-head-close"
                 title="Close pane"
@@ -208,7 +230,7 @@ function Cell({ id, index, isFocused, ConnectedChannel }: {
             onMouseDownCapture={focus}
             onFocusCapture={focus}
         >
-            <PaneHeader id={id} index={index} />
+            <PaneHeader id={id} index={index} ConnectedChannel={ConnectedChannel} />
             {id
                 ? <ConnectedChannel providedChannel={ChannelStore.getChannel(id)} />
                 : <EmptyPane index={index} isFocused={isFocused} />}
