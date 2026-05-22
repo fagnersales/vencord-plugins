@@ -1,8 +1,9 @@
 # Adding buttons to Discord's top app bar
 
 How to add an icon button to Discord's title/app bar — next to the
-back/forward arrows, or in the right-hand inbox/help cluster — so it looks
-**native**: native hover, native (Mana) tooltip, native sizing.
+back/forward arrows — so it looks **native**: native hover, native (Mana)
+tooltip, native sizing. The pattern composes: any number of plugins can each
+add their own button.
 
 ## TL;DR
 
@@ -10,8 +11,8 @@ Don't hand-roll it. Use a Vencord **patch** on the app-bar module plus
 Discord's own **`HeaderBarIcon`** component.
 
 - Working examples in this repo:
-  - `hideDmSidebar/index.tsx` — button in the **leading** slot.
-  - `../discord-mcp-bridge/debugBridge/index.tsx` — button in the **trailing** slot.
+  - `hideDmSidebar/index.tsx`   — eye toggle.
+  - `hideSidebarTabs/index.tsx` — Friends/Shop/… toggle.
 
 ## What NOT to do (the struggle this doc exists to skip)
 
@@ -40,51 +41,52 @@ Find it with:
 find: '?"BACK_FORWARD_NAVIGATION":'
 ```
 
-It exposes two slots, each a `React.Fragment`:
+Its `leading` slot holds the back/forward arrows; the arrows element carries a
+stable `"BACK_FORWARD_NAVIGATION"` marker we anchor to:
 
 ```js
-// minified shape
-{
-  leading:  (0,k.jsxs)(k.Fragment, { children: [ /* back/forward arrows */ ] }),
-  title:    (0,k.jsx)(sB, {}),
-  trailing: (0,k.jsxs)(k.Fragment, { children: [ /* inbox, help, … */ ] }),
-}
+// minified shape, leading slot
+leading: (0,k.jsxs)(k.Fragment, { children: [
+    _ && (0,k.jsx)(r7, { firstElementFocusJumpSectionProps: "BACK_FORWARD_NAVIGATION"===f ? e : void 0 }),
+    a && (0,k.jsx)(s6, { /* … */ }),
+] })
 ```
 
-- **leading**  — next to the back/forward arrows (top-left).
-- **trailing** — the inbox/help/account cluster (top-right).
+### 2. Patch: insert your button after the arrows
 
-### 2. Patch the slot's Fragment
-
-Replace the slot's `Fragment` with your own wrapper component. The wrapper
-renders the original `children` plus your button.
+Anchor on the arrows' `BACK_FORWARD_NAVIGATION` marker and insert your button
+right after it. This **composes**: each plugin only *appends* after the marker
+text, so the marker survives and every plugin's patch still matches — no
+conflict, no ordering dependency.
 
 ```ts
 patches: [
     {
         find: '?"BACK_FORWARD_NAVIGATION":',
         replacement: {
-            // leading slot — swap `trailing` for the right cluster
-            match: /(leading:.{0,50}?)\i\.Fragment,(?=\{children:\[)/,
-            replace: "$1$self.LeadingWrapper,"
+            match: /("BACK_FORWARD_NAVIGATION"===\i\?\i:void 0\}\))/,
+            replace: "$1,$self.renderButton()"
         }
     }
 ],
 
-LeadingWrapper({ children }: PropsWithChildren) {
+renderButton() {
     return (
-        <>
-            {children}
-            <ErrorBoundary key="vc-my-plugin" noop>
-                <MyButton />
-            </ErrorBoundary>
-        </>
+        <ErrorBoundary key="vc-my-plugin" noop>
+            <MyButton />
+        </ErrorBoundary>
     );
 }
 ```
 
-Two plugins can patch the same module — `hideDmSidebar` takes `leading`,
-`debugBridge` takes `trailing`; they don't conflict.
+`renderButton()` is a method on the plugin object; `$self` resolves to the
+plugin instance. It's called inside the arrows' `children` array, so it just
+needs to return a React element.
+
+> Do **not** replace the slot's `Fragment` with a wrapper component. That
+> works for one plugin but blocks the next — the second patch would no longer
+> find a `Fragment` to replace. The append-after-anchor form above is the one
+> to copy.
 
 ### 3. Build the button from `HeaderBarIcon`
 
@@ -114,6 +116,11 @@ That's it — no CSS, no observer, no React root, no manual tooltip.
 
 - SVG icons: `width={18} height={18}`, `viewBox="0 0 24 24"`,
   `fill="currentColor"` so `HeaderBarIcon` (incl. `selected`) drives the colour.
+- For a persisted on/off toggle, store the state in a `definePluginSettings`
+  `OptionType.CUSTOM` field and read it in the button with `settings.use([...])`.
+- The `trailing` (inbox/help/account) cluster is the same module; the
+  DebugBridge plugin (`../discord-mcp-bridge/debugBridge`) wraps that slot's
+  `Fragment`. The append-after-anchor form here is preferred for `leading`.
 - If the minified match ever breaks after a Discord update, re-dump the module
   source (e.g. via the discord-mcp-bridge `findModule` / `eval`) and re-craft
-  the regex around the current `leading:` / `trailing:` shape.
+  the regex around the current `"BACK_FORWARD_NAVIGATION"` marker.

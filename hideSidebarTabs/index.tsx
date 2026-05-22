@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * Hides the Friends / Library / Nitro Home / Shop / Quests links at the top
- * of the DM sidebar.
+ * of the DM sidebar. Toggle with a button in the app's top bar, right next
+ * to the back/forward arrows. State is remembered across restarts.
  *
  * Exceptions, so nothing important is missed:
  *  - The Friends button reappears whenever it shows a red notification badge
@@ -11,7 +12,7 @@
  *  - The Message Requests row is a non-DM channel row like the others, so it
  *    reappears whenever it shows a red notification badge (message requests).
  *
- * Disable this plugin in Vencord settings to bring every link back.
+ * The top-bar button pattern is documented in docs/top-bar-buttons.md.
  *
  * DOM facts (confirmed via DevTools):
  *  - Friends button container: class contains `friendsButtonContainer`
@@ -20,7 +21,10 @@
  *  - All of the above live inside the `privateChannels_…` sidebar.
  */
 
-import definePlugin from "@utils/types";
+import { definePluginSettings } from "@api/Settings";
+import ErrorBoundary from "@components/ErrorBoundary";
+import definePlugin, { OptionType } from "@utils/types";
+import { findComponentByCodeLazy } from "@webpack";
 
 const CSS = `
 /* 1. Friends button — hidden unless it shows a notification badge. */
@@ -41,19 +45,83 @@ const CSS = `
 }
 `;
 
+/** Discord's header-bar icon button — see docs/top-bar-buttons.md. */
+const HeaderBarIcon = findComponentByCodeLazy(".HEADER_BAR_BADGE_BOTTOM,", 'position:"bottom"');
+
 let styleEl: HTMLStyleElement | undefined;
+
+function applyState() {
+    if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.id = "vc-hide-sidebar-tabs";
+        document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = settings.store.hidden ? CSS : "";
+}
+
+const settings = definePluginSettings({
+    // Persisted state only — not shown in the settings UI. Defaults to hidden,
+    // matching the plugin's pre-toggle behaviour (enabled = tabs hidden).
+    hidden: {
+        type: OptionType.CUSTOM,
+        default: true,
+        onChange: applyState
+    }
+});
+
+/** A stack of nav rows — the Friends/Shop/… strip this plugin toggles. */
+function TabsIcon() {
+    return (
+        <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="3.2" rx="1.6" />
+            <rect x="3" y="10.4" width="18" height="3.2" rx="1.6" />
+            <rect x="3" y="15.8" width="18" height="3.2" rx="1.6" />
+        </svg>
+    );
+}
+
+function ToggleButton() {
+    const { hidden } = settings.use(["hidden"]);
+
+    return (
+        <HeaderBarIcon
+            tooltip={hidden ? "Show sidebar tabs" : "Hide sidebar tabs"}
+            icon={() => <TabsIcon />}
+            selected={hidden}
+            onClick={() => { settings.store.hidden = !settings.store.hidden; }}
+        />
+    );
+}
 
 export default definePlugin({
     name: "HideSidebarTabs",
-    description: "Hides the Friends/Library/Nitro Home/Shop/Quests links in the DM sidebar; Friends & Message Requests still show when they have a notification badge.",
+    description: "Hides the Friends/Library/Nitro Home/Shop/Quests links in the DM sidebar; toggle from a top-bar button. Friends & Message Requests still show when they have a notification badge.",
     authors: [{ name: "fagner", id: 0n }],
     tags: ["Appearance"],
+    settings,
+
+    // Insert the toggle right after the back/forward arrows in the top bar.
+    // See docs/top-bar-buttons.md.
+    patches: [
+        {
+            find: '?"BACK_FORWARD_NAVIGATION":',
+            replacement: {
+                match: /("BACK_FORWARD_NAVIGATION"===\i\?\i:void 0\}\))/,
+                replace: "$1,$self.renderButton()"
+            }
+        }
+    ],
+
+    renderButton() {
+        return (
+            <ErrorBoundary key="vc-hide-sidebar-tabs" noop>
+                <ToggleButton />
+            </ErrorBoundary>
+        );
+    },
 
     start() {
-        styleEl = document.createElement("style");
-        styleEl.id = "vc-hide-sidebar-tabs";
-        styleEl.textContent = CSS;
-        document.head.appendChild(styleEl);
+        applyState();
     },
 
     stop() {

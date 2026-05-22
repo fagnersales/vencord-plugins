@@ -14,18 +14,18 @@
  *  - The rule is injected through a <style> element this plugin owns, NOT a
  *    class on <html>: Discord rewrites <html>'s class list on window focus
  *    changes, which wiped a class-based toggle on every alt-tab.
- *  - The toggle is injected with a patch into the top bar's `leading` slot —
- *    the React fragment that also holds the back/forward arrows — and built
- *    from Discord's own HeaderBarIcon. That gives it the native hover and
- *    the native tooltip, identical to Discord's other top-bar buttons; a
- *    hand-rolled button + the old @webpack/common <Tooltip> did not match.
+ *  - The toggle is injected with a patch that inserts it right after the
+ *    back/forward arrows in the top bar, built from Discord's own
+ *    HeaderBarIcon. That gives it the native hover and the native tooltip,
+ *    identical to Discord's other top-bar buttons; a hand-rolled button plus
+ *    the old @webpack/common <Tooltip> did not match. See
+ *    docs/top-bar-buttons.md.
  */
 
 import { definePluginSettings } from "@api/Settings";
 import ErrorBoundary from "@components/ErrorBoundary";
 import definePlugin, { OptionType } from "@utils/types";
 import { findComponentByCodeLazy } from "@webpack";
-import type { PropsWithChildren } from "react";
 
 const HIDE_CSS = [
     // Hide the private-channels list itself (guaranteed).
@@ -99,26 +99,23 @@ export default definePlugin({
     tags: ["Appearance", "Chat"],
     settings,
 
-    // Append the toggle into the header bar's `leading` slot, right after the
-    // back/forward arrows. (DebugBridge patches the same module's `trailing`.)
+    // Insert the toggle right after the back/forward arrows in the top bar.
+    // See docs/top-bar-buttons.md.
     patches: [
         {
             find: '?"BACK_FORWARD_NAVIGATION":',
             replacement: {
-                match: /(leading:.{0,50}?)\i\.Fragment,(?=\{children:\[)/,
-                replace: "$1$self.LeadingWrapper,"
+                match: /("BACK_FORWARD_NAVIGATION"===\i\?\i:void 0\}\))/,
+                replace: "$1,$self.renderButton()"
             }
         }
     ],
 
-    LeadingWrapper({ children }: PropsWithChildren) {
+    renderButton() {
         return (
-            <>
-                {children}
-                <ErrorBoundary key="vc-hide-dm-sidebar" noop>
-                    <ToggleButton />
-                </ErrorBoundary>
-            </>
+            <ErrorBoundary key="vc-hide-dm-sidebar" noop>
+                <ToggleButton />
+            </ErrorBoundary>
         );
     },
 
