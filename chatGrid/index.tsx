@@ -11,7 +11,7 @@
  * $self.GridOrChat — which shows the grid instead of a single chat when the
  * grid is active. A pane is just a ConnectedChannel given a `providedChannel`.
  *
- * - Ctrl+Shift+G — open the grid / add another pane.
+ * - Ctrl+Shift+G — open the grid / add another pane (prompts for its channel).
  * - Drag the divider between panes to resize.
  * - Each pane header: channel switcher, pop-out, close.
  * - Pop-out detaches a pane into a floating, always-on-top OS window.
@@ -23,7 +23,7 @@ import { definePluginSettings } from "@api/Settings";
 import { FluxDispatcher } from "@webpack/common";
 import definePlugin, { OptionType } from "@utils/types";
 
-import { ChatGridRoot } from "./components";
+import { ChatGridRoot, openQuickSwitcher } from "./components";
 import { closeAllPopouts } from "./popout";
 import * as store from "./store";
 
@@ -32,6 +32,9 @@ function onKeyDown(e: KeyboardEvent) {
     if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === "KeyG") {
         e.preventDefault();
         store.triggerShortcut();
+        // prompt for the new pane's channel — the only place the switcher
+        // auto-opens, so a focused empty pane never respawns it on its own
+        openQuickSwitcher();
     }
 }
 

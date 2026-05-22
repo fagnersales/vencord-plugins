@@ -44,7 +44,7 @@ function buildCols(widths: number[]): string {
  *  CHANNEL_SELECT, which the grid's hook (see index.tsx) routes into the
  *  focused pane — so the channel lands in whichever pane asked for it. No
  *  custom routing needed: mark the target pane focused, then open this. */
-function openQuickSwitcher() {
+export function openQuickSwitcher() {
     FluxDispatcher.dispatch({ type: "QUICKSWITCHER_SHOW", query: "", queryMode: null });
 }
 
@@ -115,14 +115,12 @@ function SearchIcon() {
 /* ------------------------------------------------------------ empty pane -- */
 
 /** Body of a pane with no channel yet — one big target that opens the Ctrl+K
- *  quick switcher. While this pane is the focused one the switcher also opens
- *  on its own, so a freshly added (and focused) pane prompts for a channel
- *  right away; the pick routes back here via the CHANNEL_SELECT hook. */
-function EmptyPane({ index, isFocused }: { index: number; isFocused: boolean; }) {
-    useEffect(() => {
-        if (isFocused) openQuickSwitcher();
-    }, [isFocused]);
-
+ *  quick switcher; the channel picked there routes back here via the
+ *  CHANNEL_SELECT hook. Ctrl+Shift+G opens the switcher once when it adds a
+ *  pane (see index.tsx); it deliberately does NOT reopen just because an
+ *  empty pane has focus — otherwise closing an unwanted empty pane focuses
+ *  the next one and respawns the switcher on every click. */
+function EmptyPane({ index }: { index: number; }) {
     return (
         <button
             className="vcg-empty"
@@ -233,7 +231,7 @@ function Cell({ id, index, isFocused, ConnectedChannel }: {
             <PaneHeader id={id} index={index} ConnectedChannel={ConnectedChannel} />
             {id
                 ? <ConnectedChannel providedChannel={ChannelStore.getChannel(id)} />
-                : <EmptyPane index={index} isFocused={isFocused} />}
+                : <EmptyPane index={index} />}
         </div>
     );
 }
