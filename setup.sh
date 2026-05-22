@@ -61,13 +61,26 @@ clone_or_update "$PLUGINS_REPO" "$PLUGINS"
 
 # --- copy the plugins into Vencord -------------------------------------------
 # Copy (not symlink) so Vencord's @utils / @webpack aliases resolve with no
-# patching of Vencord itself.
+# patching of Vencord itself. Re-running is a full refresh: every plugin this
+# script copied before is cleared first, so a plugin renamed or dropped
+# upstream cannot linger and break the build. Dev symlinks (from install.sh)
+# are left untouched.
 DEST="$VENCORD/src/userplugins"
 mkdir -p "$DEST"
-say "Copying plugins into Vencord"
+say "Refreshing plugins in Vencord"
+for old in "$DEST"/*/; do
+    [ -e "$old" ] || continue          # empty dir -> glob stayed literal
+    [ -L "${old%/}" ] && continue      # keep dev symlinks
+    rm -rf "${old%/}"
+done
 for d in "$PLUGINS"/*/; do
     name="$(basename "$d")"
-    rm -rf "${DEST:?}/$name"
+    # Only real plugin folders — a plugin has an index entry point. This skips
+    # docs/ and any other non-plugin directory that would break the build.
+    if [ ! -e "${d}index.ts" ] && [ ! -e "${d}index.tsx" ]; then
+        echo "  skipped $name (not a plugin)"
+        continue
+    fi
     cp -r "${d%/}" "$DEST/$name"
     echo "  copied $name"
 done
@@ -86,10 +99,10 @@ cat <<'EOF'
 
 All set. Last steps inside Discord:
   1. Fully quit and reopen Discord.
-  2. Settings -> Plugins -> turn on the ones you want:
-     ChatGrid, SlimChatInput, MessageTimestamps,
-     HideDMSidebar, HideActiveNow, HideSidebarTabs
+  2. Settings -> Plugins -> turn on the ones you want
+     (every plugin from this suite is listed there).
   3. Press Ctrl+R to reload.
 
-Re-run this same command any time to update to the latest plugins.
+Re-run this same command any time to update: it pulls the latest plugins,
+drops any that were removed, rebuilds, and re-injects.
 EOF

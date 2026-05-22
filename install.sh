@@ -15,6 +15,11 @@ fi
 
 for d in "$SRC"/*/; do
     name="$(basename "$d")"
+    # Only plugin folders — a plugin has an index entry point. Skips docs/ etc.
+    if [ ! -e "${d}index.ts" ] && [ ! -e "${d}index.tsx" ]; then
+        echo "skipped $name (no index — not a plugin)"
+        continue
+    fi
     ln -sfn "$d" "$DEST/$name"
     echo "linked  $name"
 done
