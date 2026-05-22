@@ -16,7 +16,21 @@ shared. The plugins are **symlinked** into a Vencord checkout to build.
 | **HideActiveNow** | Hides the "Active Now" panel on the Friends page. |
 | **HideSidebarTabs** | Hides Friends / Library / Nitro / Shop / Quests in the DM sidebar; keeps Friends and Message Requests when they show a badge. |
 
-## Install
+## Install (one line — for everyone)
+
+Not a developer? You only need [Node.js](https://nodejs.org/) and
+[git](https://git-scm.com/downloads). Then paste this into a terminal:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/fagnersales/vencord-plugins/main/setup.sh)
+```
+
+It clones Vencord, copies these plugins in, builds, and patches Discord — then
+tells you which switches to flip in **Settings → Plugins**. Re-run the same line
+any time to update. (Use `bash <(...)`, not `curl | bash` — the Discord-patching
+step needs a real terminal to ask which Discord to patch.)
+
+## Install (dev workflow)
 
 You need a [Vencord source build](https://docs.vencord.dev/installing/) — the
 installer version cannot load custom plugins.
@@ -50,6 +64,8 @@ tsconfig: resolve("tsconfig.json"),
 
 ## Scripts
 
+- `setup.sh` — one-shot installer for non-developers: clones Vencord + these
+  plugins, copies (not symlinks, so no Vencord patch), builds, and injects.
 - `install.sh [vencord-path]` — symlink all plugins into a Vencord checkout
   (default `~/Vencord`).
 - `deploy.sh` — build Vencord and copy `dist/` into the Windows-side Vencord.
