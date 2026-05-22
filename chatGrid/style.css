@@ -73,22 +73,52 @@
 .vcg-head {
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: 34px;
-    padding: 0 6px 0 12px;
+    gap: 2px;
+    /* exactly seats Discord's own DM-list card (a 50px row) */
+    height: 50px;
+    padding: 0 6px 0 4px;
     /* no fill — the header sits on the pane surface, parted from the chat by
      * the bottom border alone (matches Discord's own channel header) */
     background: transparent;
     border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
-.vcg-head-newlabel {
+/* wraps Discord's own DM-list card (PrivateChannel): takes the free space and
+ * may shrink past its content, so the pop-out / close buttons keep their spot */
+.vcg-head-card {
     flex: 1 1 auto;
     min-width: 0;
-    color: var(--text-muted, #949ba4);
+}
+
+/* the card renders a sidebar list row — let it fill the wrapper and drop the
+ * margin Discord gives the row in the sidebar */
+.vcg-head-card > li {
+    width: 100%;
+    margin: 0;
+}
+
+/* the card's hover "Close DM" button — the pane already has its own close
+ * button, and this one would close the actual DM conversation. Hide it. */
+.vcg-head-card [class*="closeButton"] {
+    display: none !important;
+}
+
+/* plain name label — non-DM channels and the "New pane" placeholder */
+.vcg-head-namelabel {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-left: 8px;
+    color: var(--text-default, #dbdee1);
     font-weight: 600;
     font-size: 14px;
     letter-spacing: 0.01em;
+}
+
+.vcg-head-newlabel {
+    color: var(--text-muted, #949ba4);
 }
 
 .vcg-head-btn {
@@ -121,49 +151,6 @@
 .vcg-head-close:hover {
     background: var(--status-danger, #da373c);
     color: #fff;
-}
-
-/* ---- channel switcher trigger ---- */
-
-.vcg-sw-trigger {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-left: -6px;
-    padding: 3px 6px;
-    border: none;
-    border-radius: 5px;
-    background: transparent;
-    color: var(--text-default, #dbdee1);
-    font: inherit;
-    font-weight: 600;
-    font-size: 14px;
-    letter-spacing: 0.01em;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 0.12s ease;
-}
-
-.vcg-sw-trigger:hover {
-    background: var(--background-mod-subtle, rgba(255, 255, 255, 0.06));
-}
-
-.vcg-sw-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.vcg-sw-caret {
-    flex: 0 0 auto;
-    color: var(--text-muted, #949ba4);
-    transition: color 0.12s ease;
-}
-
-.vcg-sw-trigger:hover .vcg-sw-caret {
-    color: var(--text-default, #dbdee1);
 }
 
 /* --------------------------------------------------------------- divider -- */
@@ -277,7 +264,6 @@
 }
 
 /* keyboard focus ring */
-.vcg-sw-trigger:focus-visible,
 .vcg-head-btn:focus-visible,
 .vcg-empty:focus-visible {
     outline: 2px solid var(--vcg-accent);

@@ -8,6 +8,8 @@
  */
 
 import ErrorBoundary from "@components/ErrorBoundary";
+import { openUserProfile } from "@utils/discord";
+import { findComponentByCodeLazy } from "@webpack";
 import { ChannelStore, FluxDispatcher, useEffect, useState } from "@webpack/common";
 
 import { popOut } from "./popout";
@@ -48,38 +50,54 @@ export function openQuickSwitcher() {
     FluxDispatcher.dispatch({ type: "QUICKSWITCHER_SHOW", query: "", queryMode: null });
 }
 
-/* --------------------------------------------------------------- switcher -- */
+/* ------------------------------------------------------------------ title -- */
 
-/** The header channel name. Click to focus this pane and open Discord's own
- *  Ctrl+K quick switcher; the channel picked there loads into this pane. */
-function Switcher({ paneIndex, channelId }: { paneIndex: number; channelId: string; }) {
-    const name = channelName(ChannelStore.getChannel(channelId));
-    return (
-        <button
-            className="vcg-sw-trigger"
-            title={name}
-            onClick={() => { store.setFocusedPane(paneIndex); openQuickSwitcher(); }}
-        >
-            <span className="vcg-sw-label">{name}</span>
-            <ChevronIcon />
-        </button>
-    );
+/* Discord's connected PrivateChannel — one DM-list row. Given { channel } it
+ * renders the exact card from the DM sidebar: avatar with decoration + status,
+ * the friend's display name, nameplate and activity. It reads its own data
+ * from the stores, so the card stays live. */
+const PrivateChannel = findComponentByCodeLazy<{ channel: any; selected?: boolean; }>(
+    "getRecipientId()", "getAnyStreamForUser", "isMultiUserDM()",
+);
+
+/* channel.type values shown as a DM card; any other type gets a name label. */
+const CHANNEL_DM = 1;
+const CHANNEL_GROUP_DM = 3;
+
+/** The header's channel identity. A DM or group DM shows Discord's own DM-list
+ *  card (avatar + decoration + status, display name, activity); any other
+ *  channel type falls back to a plain name label.
+ *
+ *  Left-clicking a 1-on-1 DM card opens the recipient's profile (the same modal
+ *  as the row's "Open Profile" menu item). The click is caught in the capture
+ *  phase so the card's own navigation never runs. */
+function PaneTitle({ channelId }: { channelId: string; }) {
+    const channel = ChannelStore.getChannel(channelId);
+    if (channel && (channel.type === CHANNEL_DM || channel.type === CHANNEL_GROUP_DM)) {
+        const recipientId: string | undefined =
+            channel.type === CHANNEL_DM ? channel.getRecipientId() : undefined;
+        return (
+            <div
+                className="vcg-head-card"
+                onClickCapture={recipientId ? e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openUserProfile(recipientId).catch(() => { /* unfetchable user */ });
+                } : undefined}
+            >
+                <ErrorBoundary noop>
+                    <PrivateChannel channel={channel} selected={false} />
+                </ErrorBoundary>
+            </div>
+        );
+    }
+    const name = channelName(channel);
+    return <span className="vcg-head-namelabel" title={name}>{name}</span>;
 }
 
 /* ------------------------------------------------------------------ icons -- */
 
 /* Discord-style icons (24 viewBox): crisp vector glyphs over raw text. */
-
-function ChevronIcon() {
-    return (
-        <svg className="vcg-sw-caret" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-                fill="currentColor"
-                d="M5.3 9.3a1 1 0 0 1 1.4 0l5.3 5.29 5.3-5.3a1 1 0 1 1 1.4 1.42l-6 6a1 1 0 0 1-1.4 0l-6-6a1 1 0 0 1 0-1.42Z"
-            />
-        </svg>
-    );
-}
 
 function CloseIcon() {
     return (
@@ -143,8 +161,8 @@ function PaneHeader({ id, index, ConnectedChannel }: {
     return (
         <div className="vcg-head">
             {id
-                ? <Switcher paneIndex={index} channelId={id} />
-                : <span className="vcg-sw-label vcg-head-newlabel">New pane</span>}
+                ? <PaneTitle channelId={id} />
+                : <span className="vcg-head-namelabel vcg-head-newlabel">New pane</span>}
             {id && (
                 <button
                     className="vcg-head-btn"
