@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * Hides the DM / private-channels sidebar (search bar + Friends/Library/...
- * links + DM list). Toggle with a button at the top of the server list.
- * State is remembered across restarts.
+ * links + DM list). Toggle with a button at the top of the server list, or
+ * with Ctrl+B (Cmd+B on macOS). State is remembered across restarts.
  *
  * Notes on the two bugs this version fixes:
  *  - The hide rule targets the *direct parent* of the private-channels list
@@ -38,6 +38,16 @@ function applyState() {
         document.head.appendChild(styleEl);
     }
     styleEl.textContent = settings.store.hidden ? HIDE_CSS : "";
+}
+
+function onKeyDown(e: KeyboardEvent) {
+    // Ctrl+B (Cmd+B on macOS) toggles the sidebar.
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    if (e.key.toLowerCase() !== "b") return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    settings.store.hidden = !settings.store.hidden;
 }
 
 const settings = definePluginSettings({
@@ -90,11 +100,13 @@ export default definePlugin({
     start() {
         applyState();
         addServerListElement(ServerListRenderPosition.Above, this.renderToggle);
+        document.addEventListener("keydown", onKeyDown, true);
     },
 
     stop() {
         styleEl?.remove();
         styleEl = undefined;
         removeServerListElement(ServerListRenderPosition.Above, this.renderToggle);
+        document.removeEventListener("keydown", onKeyDown, true);
     }
 });
