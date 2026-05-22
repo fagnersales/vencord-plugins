@@ -21,6 +21,8 @@
  *  - All of the above live inside the `privateChannels_…` sidebar.
  */
 
+import "./style.css";
+
 import { definePluginSettings } from "@api/Settings";
 import ErrorBoundary from "@components/ErrorBoundary";
 import definePlugin, { OptionType } from "@utils/types";

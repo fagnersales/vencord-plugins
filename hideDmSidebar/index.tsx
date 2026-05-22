@@ -31,7 +31,10 @@ const HIDE_CSS = [
     // Hide the private-channels list itself (guaranteed).
     `[class*="privateChannels_"] { display: none !important; }`,
     // Collapse its container so no empty panel strip is left behind.
-    `*:has(> [class*="privateChannels_"]) { display: none !important; }`
+    `*:has(> [class*="privateChannels_"]) { display: none !important; }`,
+    // With the sidebar closed its Friends/Shop tabs are gone too, so hide
+    // HideSidebarTabs' top-bar toggle — it would have nothing to act on.
+    `[class*="leading_"] > [aria-label$="sidebar tabs"] { display: none !important; }`
 ].join("\n");
 
 /** Discord's header-bar icon button — the same component as the inbox/help cluster. */

@@ -118,6 +118,11 @@ That's it — no CSS, no observer, no React root, no manual tooltip.
   `fill="currentColor"` so `HeaderBarIcon` (incl. `selected`) drives the colour.
 - For a persisted on/off toggle, store the state in a `definePluginSettings`
   `OptionType.CUSTOM` field and read it in the button with `settings.use([...])`.
+- Ordering several buttons: the `leading` container is a flexbox, so patch
+  order does not fix the visual order. Set CSS `order` instead. `HeaderBarIcon`
+  does not forward `className`, but it sets `aria-label`, so target that —
+  e.g. `[class*="leading_"] > [aria-label$="…"] { order: 1 }`. The arrows and
+  any un-ordered button stay at the default `order: 0`.
 - The `trailing` (inbox/help/account) cluster is the same module; the
   DebugBridge plugin (`../discord-mcp-bridge/debugBridge`) wraps that slot's
   `Fragment`. The append-after-anchor form here is preferred for `leading`.
