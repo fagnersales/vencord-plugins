@@ -8,13 +8,9 @@
  */
 
 import ErrorBoundary from "@components/ErrorBoundary";
-import { ChannelStore, GuildChannelStore, GuildStore, MessageActions, MessageStore, useEffect, useMemo, useRef, useState } from "@webpack/common";
-import { findByPropsLazy } from "@webpack";
+import { ChannelStore, FluxDispatcher, useEffect, useState } from "@webpack/common";
 
 import * as store from "./store";
-
-// findByPropsLazy returns a lazy proxy — safe to call at module scope
-const ReactDOM = findByPropsLazy("createPortal");
 
 /* ------------------------------------------------------------------ state -- */
 
@@ -37,150 +33,41 @@ function channelName(channel: any): string {
     return recipients.map(u => u.global_name || u.username || "?").join(", ") || "Direct Message";
 }
 
-interface ChannelEntry { id: string; name: string; sub: string; }
-
-function buildChannelList(): ChannelEntry[] {
-    const out: ChannelEntry[] = [];
-    try {
-        const priv: Record<string, any> = ChannelStore.getMutablePrivateChannels?.() ?? {};
-        for (const id in priv) out.push({ id, name: channelName(priv[id]), sub: "Direct Message" });
-    } catch { /* ignore */ }
-    try {
-        const guilds: Record<string, any> = GuildStore.getGuilds();
-        const guildChannels: ChannelEntry[] = [];
-        for (const gid in guilds) {
-            const guild = guilds[gid];
-            const selectable: any[] = GuildChannelStore.getChannels(gid)?.SELECTABLE ?? [];
-            for (const entry of selectable) {
-                const ch = entry?.channel;
-                if (ch) guildChannels.push({ id: ch.id, name: "#" + ch.name, sub: guild.name || "Server" });
-            }
-        }
-        guildChannels.sort((a, b) => (a.sub + a.name).localeCompare(b.sub + b.name));
-        out.push(...guildChannels);
-    } catch { /* ignore */ }
-    return out;
-}
-
-/** A channel not opened this session has no messages loaded and the native
- *  list won't auto-fetch it — so kick off a fetch when a pane targets it. */
-function fetchMessagesFor(id: string | null) {
-    if (!id) return;
-    try {
-        const msgs: any = MessageStore.getMessages(id);
-        if (!msgs?._array?.length) MessageActions.fetchMessages({ channelId: id, limit: 50 });
-    } catch { /* ignore */ }
-}
-
 function buildCols(widths: number[]): string {
     const cols: string[] = [];
     widths.forEach((w, i) => { cols.push(w + "fr"); if (i < widths.length - 1) cols.push("6px"); });
     return cols.join(" ");
 }
 
-/* -------------------------------------------------------------- picker UI -- */
-
-function ChannelPicker({ onPick, autoFocus = true }: { onPick(id: string): void; autoFocus?: boolean; }) {
-    const [query, setQuery] = useState("");
-    const list = useMemo(buildChannelList, []);
-    const results = useMemo(() => {
-        const q = query.toLowerCase().trim();
-        const filtered = q ? list.filter(c => (c.name + " " + c.sub).toLowerCase().includes(q)) : list;
-        return filtered.slice(0, 60);
-    }, [query, list]);
-
-    return (
-        <div className="vcg-picker">
-            <input
-                className="vcg-sw-input"
-                autoFocus={autoFocus}
-                placeholder="Search channels & DMs…"
-                value={query}
-                onChange={e => setQuery(e.currentTarget.value)}
-            />
-            <div className="vcg-sw-list">
-                {results.length === 0
-                    ? <div className="vcg-sw-empty">No matches</div>
-                    : results.map(c => (
-                        <button className="vcg-sw-item" key={c.id} onClick={() => onPick(c.id)}>
-                            <div className="vcg-sw-item-name">{c.name}</div>
-                            <div className="vcg-sw-item-sub">{c.sub}</div>
-                        </button>
-                    ))}
-            </div>
-        </div>
-    );
+/** Open Discord's own Ctrl+K quick switcher. Picking a result there dispatches
+ *  CHANNEL_SELECT, which the grid's hook (see index.tsx) routes into the
+ *  focused pane — so the channel lands in whichever pane asked for it. No
+ *  custom routing needed: mark the target pane focused, then open this. */
+function openQuickSwitcher() {
+    FluxDispatcher.dispatch({ type: "QUICKSWITCHER_SHOW", query: "", queryMode: null });
 }
 
-/** The header channel name; click to open a portal dropdown picker. */
+/* --------------------------------------------------------------- switcher -- */
+
+/** The header channel name. Click to focus this pane and open Discord's own
+ *  Ctrl+K quick switcher; the channel picked there loads into this pane. */
 function Switcher({ paneIndex, channelId }: { paneIndex: number; channelId: string; }) {
-    const [open, setOpen] = useState(false);
-    const triggerRef = useRef<HTMLButtonElement>(null);
-    const popRef = useRef<HTMLDivElement>(null);
     const name = channelName(ChannelStore.getChannel(channelId));
-
-    useEffect(() => {
-        if (!open) return;
-        const onDoc = (e: MouseEvent) => {
-            if (triggerRef.current?.contains(e.target as Node)) return;
-            if (popRef.current?.contains(e.target as Node)) return;
-            setOpen(false);
-        };
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") { setOpen(false); e.stopPropagation(); }
-        };
-        document.addEventListener("mousedown", onDoc, true);
-        document.addEventListener("keydown", onKey, true);
-        return () => {
-            document.removeEventListener("mousedown", onDoc, true);
-            document.removeEventListener("keydown", onKey, true);
-        };
-    }, [open]);
-
-    function pick(id: string) {
-        setOpen(false);
-        store.setPaneChannel(paneIndex, id);
-        fetchMessagesFor(id);
-    }
-
-    let pop: any = null;
-    if (open && triggerRef.current) {
-        const r = triggerRef.current.getBoundingClientRect();
-        const popW = 320, popH = 420;
-        const left = Math.max(8, Math.min(r.left, window.innerWidth - popW - 8));
-        const top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - popH - 8));
-        pop = ReactDOM.createPortal(
-            <div
-                className="vcg-sw-pop"
-                ref={popRef}
-                style={{ position: "fixed", left, top, width: popW, maxHeight: popH }}
-            >
-                <ChannelPicker onPick={pick} />
-            </div>,
-            document.body
-        );
-    }
-
     return (
-        <>
-            <button
-                className={open ? "vcg-sw-trigger vcg-sw-trigger-open" : "vcg-sw-trigger"}
-                title={name}
-                ref={triggerRef}
-                onClick={() => setOpen(o => !o)}
-            >
-                <span className="vcg-sw-label">{name}</span>
-                <ChevronIcon />
-            </button>
-            {pop}
-        </>
+        <button
+            className="vcg-sw-trigger"
+            title={name}
+            onClick={() => { store.setFocusedPane(paneIndex); openQuickSwitcher(); }}
+        >
+            <span className="vcg-sw-label">{name}</span>
+            <ChevronIcon />
+        </button>
     );
 }
 
 /* ------------------------------------------------------------------ icons -- */
 
-/* Discord-style filled icons (24 viewBox) so the header reads as native
- * chrome instead of raw text glyphs. */
+/* Discord-style icons (24 viewBox): crisp vector glyphs over raw text. */
 
 function ChevronIcon() {
     return (
@@ -201,6 +88,40 @@ function CloseIcon() {
                 d="M17.3 18.7a1 1 0 0 0 1.4-1.4L13.4 12l5.3-5.3a1 1 0 0 0-1.4-1.4L12 10.6 6.7 5.3a1 1 0 0 0-1.4 1.4l5.3 5.3-5.3 5.3a1 1 0 1 0 1.4 1.4l5.3-5.3 5.3 5.3Z"
             />
         </svg>
+    );
+}
+
+function SearchIcon() {
+    return (
+        <svg className="vcg-empty-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.75" fill="none" stroke="currentColor" strokeWidth="2.1" />
+            <path d="M15.7 15.7 21 21" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+        </svg>
+    );
+}
+
+/* ------------------------------------------------------------ empty pane -- */
+
+/** Body of a pane with no channel yet — one big target that opens the Ctrl+K
+ *  quick switcher. While this pane is the focused one the switcher also opens
+ *  on its own, so a freshly added (and focused) pane prompts for a channel
+ *  right away; the pick routes back here via the CHANNEL_SELECT hook. */
+function EmptyPane({ index, isFocused }: { index: number; isFocused: boolean; }) {
+    useEffect(() => {
+        if (isFocused) openQuickSwitcher();
+    }, [isFocused]);
+
+    return (
+        <button
+            className="vcg-empty"
+            onClick={() => { store.setFocusedPane(index); openQuickSwitcher(); }}
+        >
+            <SearchIcon />
+            <div className="vcg-empty-title">Pick a channel</div>
+            <div className="vcg-empty-hint">
+                Press <kbd className="vcg-kbd">Ctrl</kbd> <kbd className="vcg-kbd">K</kbd> or click here
+            </div>
+        </button>
     );
 }
 
@@ -290,10 +211,7 @@ function Cell({ id, index, isFocused, ConnectedChannel }: {
             <PaneHeader id={id} index={index} />
             {id
                 ? <ConnectedChannel providedChannel={ChannelStore.getChannel(id)} />
-                : <ChannelPicker
-                    autoFocus={false}
-                    onPick={cid => { store.setPaneChannel(index, cid); fetchMessagesFor(cid); }}
-                />}
+                : <EmptyPane index={index} isFocused={isFocused} />}
         </div>
     );
 }

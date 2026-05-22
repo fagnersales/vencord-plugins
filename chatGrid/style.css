@@ -159,17 +159,11 @@
 .vcg-sw-caret {
     flex: 0 0 auto;
     color: var(--text-muted, #949ba4);
-    transition: color 0.12s ease, transform 0.16s ease;
+    transition: color 0.12s ease;
 }
 
 .vcg-sw-trigger:hover .vcg-sw-caret {
     color: var(--text-default, #dbdee1);
-}
-
-/* caret flips while the picker popover is open */
-.vcg-sw-trigger-open .vcg-sw-caret {
-    color: var(--text-default, #dbdee1);
-    transform: rotate(180deg);
 }
 
 /* --------------------------------------------------------------- divider -- */
@@ -215,134 +209,77 @@
     transform: scaleY(1);
 }
 
-/* ----------------------------------------------- channel picker (shared) -- */
+/* ------------------------------------------------------------ empty pane -- */
 
-/* used as the empty-pane body and inside the switcher popover */
-.vcg-picker {
+/* body of a pane with no channel yet — one big click target that opens the
+ * Ctrl+K quick switcher (it also opens on its own when the pane is focused).
+ * Sits flush on the pane surface; no fill until hover. */
+.vcg-empty {
     display: flex;
     flex-direction: column;
-    min-height: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
     height: 100%;
-    background: transparent;
-}
-
-.vcg-sw-input {
-    flex: 0 0 auto;
-    margin: 10px;
-    padding: 9px 12px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: var(--background-surface-high, #202024);
-    color: var(--text-default, #dbdee1);
-    font: inherit;
-    font-size: 14px;
-    outline: none;
-    transition: border-color 0.12s ease;
-}
-
-.vcg-sw-input::placeholder {
-    color: var(--text-muted, #949ba4);
-}
-
-.vcg-sw-input:focus {
-    border-color: var(--vcg-accent);
-}
-
-.vcg-sw-list {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 0 8px 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.vcg-sw-item {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    text-align: left;
-    background: transparent;
+    padding: 24px;
     border: none;
-    border-radius: 6px;
-    padding: 7px 10px;
-    cursor: pointer;
+    background: transparent;
+    color: var(--text-muted, #949ba4);
     font: inherit;
-    transition: background-color 0.1s ease;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
 }
 
-.vcg-sw-item:hover {
+.vcg-empty:hover {
     background: var(--background-mod-subtle, rgba(255, 255, 255, 0.06));
 }
 
-.vcg-sw-item:active {
-    background: var(--background-mod-normal, rgba(255, 255, 255, 0.1));
+.vcg-empty-icon {
+    color: var(--text-muted, #949ba4);
+    transition: color 0.12s ease;
 }
 
-.vcg-sw-item-name {
+.vcg-empty:hover .vcg-empty-icon {
+    color: var(--vcg-accent);
+}
+
+.vcg-empty-title {
     color: var(--text-default, #dbdee1);
-    font-size: 14px;
-    font-weight: 500;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
 }
 
-.vcg-sw-item-sub {
+.vcg-empty-hint {
     color: var(--text-muted, #949ba4);
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 12px;
+    line-height: 1.7;
 }
 
-.vcg-sw-empty {
-    color: var(--text-muted, #949ba4);
-    font-size: 13px;
-    text-align: center;
-    padding: 24px 16px;
-}
-
-/* ---- switcher popover ---- */
-
-.vcg-sw-pop {
-    z-index: 100000;
-    display: flex;
-    flex-direction: column;
-    /* Discord's own context-menu recipe (.menu_c1e9c4): solid themed surface,
-     * strong themed border, standard high shadow — no hand-rolled colours. So
-     * the popover is recoloured by whatever Discord theme is active (it reads
-     * the same tokens Discord's menus do) instead of a fixed grey. */
-    background: var(--background-surface-higher, #2b2b2f);
+/* keycap pills inside the hint — a hair of bottom border for a 3D lip */
+.vcg-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 18px;
+    padding: 0 5px;
+    vertical-align: middle;
     border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.2));
-    border-radius: 8px;
-    box-shadow: var(--shadow-high, 0 12px 24px rgba(0, 0, 0, 0.36));
-    overflow: hidden;
-    animation: vcg-pop-in 0.13s ease;
-}
-
-/* inside the popover the field is inset — darker than the floating surface,
- * unlike the empty-pane picker where it is raised above the pane */
-.vcg-sw-pop .vcg-sw-input {
-    background: var(--background-base-lowest, #0c0c0f);
-    border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
-}
-
-.vcg-sw-pop .vcg-sw-input:focus {
-    border-color: var(--vcg-accent);
-}
-
-@keyframes vcg-pop-in {
-    from { opacity: 0; transform: translateY(-4px); }
-    to   { opacity: 1; transform: translateY(0); }
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--background-surface-high, #202024);
+    color: var(--text-default, #dbdee1);
+    font-size: 11px;
+    font-weight: 600;
 }
 
 /* keyboard focus ring */
 .vcg-sw-trigger:focus-visible,
 .vcg-head-btn:focus-visible,
-.vcg-sw-item:focus-visible,
-.vcg-sw-input:focus-visible {
+.vcg-empty:focus-visible {
     outline: 2px solid var(--vcg-accent);
     outline-offset: -2px;
 }
