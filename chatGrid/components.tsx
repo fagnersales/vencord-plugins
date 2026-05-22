@@ -221,12 +221,15 @@ function Divider({ index }: { index: number; }) {
 function Cell({ id, index, isFocused, ConnectedChannel }: {
     id: string | null; index: number; isFocused: boolean; ConnectedChannel: any;
 }) {
+    // Focus-follows-mousedown only — no focus listener. A chat's composer
+    // autofocuses when it mounts; a focus handler here would catch that and
+    // steal focusedPane from a just-added empty pane, so the channel picked
+    // next would land in the seeded pane instead of the new one.
     const focus = () => store.setFocusedPane(index);
     return (
         <div
             className={isFocused ? "vcg-cell vcg-cell-focused" : "vcg-cell"}
             onMouseDownCapture={focus}
-            onFocusCapture={focus}
         >
             <PaneHeader id={id} index={index} ConnectedChannel={ConnectedChannel} />
             {id
