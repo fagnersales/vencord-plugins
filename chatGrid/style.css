@@ -1,0 +1,324 @@
+/* ChatGrid — native side-by-side chat grid.
+ *
+ * Visual language: each pane is a self-contained card on a lightly-raised
+ * tray, topped by a single slim header. Built on Discord's current design
+ * tokens (--background-base-*, --background-surface-*, --background-mod-*,
+ * --border-*, --text-*) so it tracks the user's theme; every structural
+ * background also carries a hard fallback so a renamed token can never
+ * leave the grid transparent. The one accent is Claude orange.
+ */
+
+:root {
+    --vcg-accent: #d97757;
+}
+
+/* ------------------------------------------------------------------ grid -- */
+
+.vcg-grid {
+    display: grid;
+    grid-auto-rows: 1fr;
+    width: 100%;
+    height: 100%;
+    background: var(--background-base-lower, #161619);
+    /* grid-template-columns is set inline (per-pane fractions + 6px tracks) */
+}
+
+/* One slim header: hide Discord's native channel header inside every pane.
+ * Scoped to .vcg-cell so the normal (non-grid) chat keeps its full header. */
+.vcg-cell [class*="subtitleContainer"],
+.vcg-cell section[aria-label="Channel header"] {
+    display: none !important;
+}
+
+/* ------------------------------------------------------------------ cell -- */
+
+.vcg-cell {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--background-base-lowest, #0c0c0f);
+    /* a real border — an outset shadow is clipped at the grid's outer edge,
+     * an inset shadow is painted over by the chat; a border is always
+     * visible on all four sides. Width stays 2px in every state so a focus
+     * change only recolours it and never reflows the chat. */
+    border: 2px solid var(--border-strong, rgba(255, 255, 255, 0.2));
+    border-radius: 8px;
+    transition: border-color 0.16s ease;
+}
+
+/* the focused pane — Claude-orange border; channels selected outside the
+ * grid open here */
+.vcg-cell.vcg-cell-focused {
+    border-color: var(--vcg-accent);
+}
+
+/* header is fixed height; the chat / picker below it fills the rest */
+.vcg-cell > .vcg-head {
+    flex: 0 0 auto;
+}
+
+.vcg-cell > :not(.vcg-head) {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+}
+
+/* ----------------------------------------------------------- pane header -- */
+
+.vcg-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 6px 0 12px;
+    background: var(--background-surface-high, #202024);
+    border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.vcg-head-newlabel {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--text-muted, #949ba4);
+    font-weight: 600;
+    font-size: 14px;
+    letter-spacing: 0.01em;
+}
+
+.vcg-head-btn {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-muted, #949ba4);
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.vcg-head-btn:hover {
+    background: var(--background-mod-subtle, rgba(255, 255, 255, 0.06));
+    color: var(--text-default, #dbdee1);
+}
+
+.vcg-head-btn:active {
+    background: var(--background-mod-normal, rgba(255, 255, 255, 0.1));
+}
+
+.vcg-head-close:hover {
+    background: var(--status-danger, #da373c);
+    color: #fff;
+}
+
+/* ---- channel switcher trigger ---- */
+
+.vcg-sw-trigger {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: -6px;
+    padding: 3px 6px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-default, #dbdee1);
+    font: inherit;
+    font-weight: 600;
+    font-size: 14px;
+    letter-spacing: 0.01em;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+
+.vcg-sw-trigger:hover {
+    background: var(--background-mod-subtle, rgba(255, 255, 255, 0.06));
+}
+
+.vcg-sw-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vcg-sw-caret {
+    flex: 0 0 auto;
+    font-size: 8px;
+    color: var(--text-muted, #949ba4);
+    transition: color 0.12s ease;
+}
+
+.vcg-sw-trigger:hover .vcg-sw-caret {
+    color: var(--text-default, #dbdee1);
+}
+
+/* --------------------------------------------------------------- divider -- */
+
+.vcg-divider {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: col-resize;
+}
+
+.vcg-divider-line {
+    width: 2px;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--border-strong, rgba(255, 255, 255, 0.2));
+    transition: background-color 0.14s ease, width 0.14s ease;
+}
+
+.vcg-divider:hover .vcg-divider-line,
+.vcg-divider:active .vcg-divider-line {
+    width: 3px;
+    background: var(--vcg-accent);
+}
+
+/* a soft grip pill that surfaces on hover */
+.vcg-divider::after {
+    content: "";
+    position: absolute;
+    width: 4px;
+    height: 30px;
+    border-radius: 3px;
+    background: var(--vcg-accent);
+    opacity: 0;
+    transform: scaleY(0.55);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.vcg-divider:hover::after,
+.vcg-divider:active::after {
+    opacity: 1;
+    transform: scaleY(1);
+}
+
+/* ----------------------------------------------- channel picker (shared) -- */
+
+/* used as the empty-pane body and inside the switcher popover */
+.vcg-picker {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    background: transparent;
+}
+
+.vcg-sw-input {
+    flex: 0 0 auto;
+    margin: 10px;
+    padding: 9px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--background-surface-high, #202024);
+    color: var(--text-default, #dbdee1);
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.12s ease;
+}
+
+.vcg-sw-input::placeholder {
+    color: var(--text-muted, #949ba4);
+}
+
+.vcg-sw-input:focus {
+    border-color: var(--vcg-accent);
+}
+
+.vcg-sw-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 8px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.vcg-sw-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 10px;
+    cursor: pointer;
+    font: inherit;
+    transition: background-color 0.1s ease;
+}
+
+.vcg-sw-item:hover {
+    background: var(--background-mod-subtle, rgba(255, 255, 255, 0.06));
+}
+
+.vcg-sw-item:active {
+    background: var(--background-mod-normal, rgba(255, 255, 255, 0.1));
+}
+
+.vcg-sw-item-name {
+    color: var(--text-default, #dbdee1);
+    font-size: 14px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vcg-sw-item-sub {
+    color: var(--text-muted, #949ba4);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vcg-sw-empty {
+    color: var(--text-muted, #949ba4);
+    font-size: 13px;
+    text-align: center;
+    padding: 24px 16px;
+}
+
+/* ---- switcher popover ---- */
+
+.vcg-sw-pop {
+    z-index: 100000;
+    display: flex;
+    flex-direction: column;
+    background: var(--background-surface-highest, #272729);
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.2));
+    border-radius: 10px;
+    box-shadow: var(--shadow-high, 0 12px 24px rgba(0, 0, 0, 0.36));
+    overflow: hidden;
+    animation: vcg-pop-in 0.13s ease;
+}
+
+@keyframes vcg-pop-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* keyboard focus ring */
+.vcg-sw-trigger:focus-visible,
+.vcg-head-btn:focus-visible,
+.vcg-sw-item:focus-visible,
+.vcg-sw-input:focus-visible {
+    outline: 2px solid var(--vcg-accent);
+    outline-offset: -2px;
+}
