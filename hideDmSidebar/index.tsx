@@ -3,24 +3,29 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * Hides the DM / private-channels sidebar (search bar + Friends/Library/...
- * links + DM list). Toggle with a button at the top of the server list, or
- * with Ctrl+B (Cmd+B on macOS). State is remembered across restarts.
+ * links + DM list). Toggle with a button in the app's top bar — right next
+ * to the back/forward arrows — or with Ctrl+B (Cmd+B on macOS). State is
+ * remembered across restarts.
  *
- * Notes on the two bugs this version fixes:
+ * Notes:
  *  - The hide rule targets the *direct parent* of the private-channels list
  *    (`> ` child combinator), so it can only ever match that one element —
  *    never a wrapping ancestor, never the server bar.
  *  - The rule is injected through a <style> element this plugin owns, NOT a
  *    class on <html>: Discord rewrites <html>'s class list on window focus
  *    changes, which wiped a class-based toggle on every alt-tab.
+ *  - The toggle is injected with a patch into the top bar's `leading` slot —
+ *    the React fragment that also holds the back/forward arrows — and built
+ *    from Discord's own HeaderBarIcon. That gives it the native hover and
+ *    the native tooltip, identical to Discord's other top-bar buttons; a
+ *    hand-rolled button + the old @webpack/common <Tooltip> did not match.
  */
 
-import "./style.css";
-
-import { addServerListElement, removeServerListElement, ServerListRenderPosition } from "@api/ServerList";
 import { definePluginSettings } from "@api/Settings";
 import ErrorBoundary from "@components/ErrorBoundary";
 import definePlugin, { OptionType } from "@utils/types";
+import { findComponentByCodeLazy } from "@webpack";
+import type { PropsWithChildren } from "react";
 
 const HIDE_CSS = [
     // Hide the private-channels list itself (guaranteed).
@@ -28,6 +33,9 @@ const HIDE_CSS = [
     // Collapse its container so no empty panel strip is left behind.
     `*:has(> [class*="privateChannels_"]) { display: none !important; }`
 ].join("\n");
+
+/** Discord's header-bar icon button — the same component as the inbox/help cluster. */
+const HeaderBarIcon = findComponentByCodeLazy(".HEADER_BAR_BADGE_BOTTOM,", 'position:"bottom"');
 
 let styleEl: HTMLStyleElement | undefined;
 
@@ -61,7 +69,7 @@ const settings = definePluginSettings({
 
 function EyeIcon({ open }: { open: boolean; }) {
     return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             {open ? (
                 <path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5c-1.7-4.4-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />
             ) : (
@@ -73,40 +81,55 @@ function EyeIcon({ open }: { open: boolean; }) {
 
 function ToggleButton() {
     const { hidden } = settings.use(["hidden"]);
-    const label = hidden ? "Show DM sidebar" : "Hide DM sidebar";
 
     return (
-        <button
-            className="vc-hdm-button"
-            aria-label={label}
-            title={label}
+        <HeaderBarIcon
+            tooltip={hidden ? "Show DM sidebar" : "Hide DM sidebar"}
+            icon={() => <EyeIcon open={!hidden} />}
+            selected={hidden}
             onClick={() => { settings.store.hidden = !settings.store.hidden; }}
-        >
-            <EyeIcon open={!hidden} />
-        </button>
+        />
     );
 }
 
 export default definePlugin({
     name: "HideDMSidebar",
-    description: "Hides the DM/private-channels sidebar; toggle it with a button at the top of the server list.",
+    description: "Hides the DM/private-channels sidebar; toggle it with a button in the top bar next to the back/forward arrows.",
     authors: [{ name: "fagner", id: 0n }],
     tags: ["Appearance", "Chat"],
-    dependencies: ["ServerListAPI"],
     settings,
 
-    renderToggle: ErrorBoundary.wrap(ToggleButton, { noop: true }),
+    // Append the toggle into the header bar's `leading` slot, right after the
+    // back/forward arrows. (DebugBridge patches the same module's `trailing`.)
+    patches: [
+        {
+            find: '?"BACK_FORWARD_NAVIGATION":',
+            replacement: {
+                match: /(leading:.{0,50}?)\i\.Fragment,(?=\{children:\[)/,
+                replace: "$1$self.LeadingWrapper,"
+            }
+        }
+    ],
+
+    LeadingWrapper({ children }: PropsWithChildren) {
+        return (
+            <>
+                {children}
+                <ErrorBoundary key="vc-hide-dm-sidebar" noop>
+                    <ToggleButton />
+                </ErrorBoundary>
+            </>
+        );
+    },
 
     start() {
         applyState();
-        addServerListElement(ServerListRenderPosition.Above, this.renderToggle);
         document.addEventListener("keydown", onKeyDown, true);
     },
 
     stop() {
         styleEl?.remove();
         styleEl = undefined;
-        removeServerListElement(ServerListRenderPosition.Above, this.renderToggle);
         document.removeEventListener("keydown", onKeyDown, true);
     }
 });
