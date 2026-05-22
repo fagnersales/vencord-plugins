@@ -1,0 +1,25 @@
+/* DMHeaderMenu — the ⋯ dropdown's popout panel.
+ *
+ * The panel is a floating row of Discord's own header-bar icon buttons, so it
+ * leans on Discord's floating-surface tokens to read as a native popout; each
+ * carries a hard fallback so a renamed token can't leave the panel see-through.
+ */
+
+.vc-dhm-panel {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 6px;
+    border-radius: 8px;
+    background: var(--background-floating, #232428);
+    border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.3));
+    box-shadow: var(--shadow-high, 0 8px 16px rgba(0, 0, 0, 0.24));
+}
+
+/* Hairline between Discord's relocated buttons and our search toggle. */
+.vc-dhm-divider {
+    align-self: stretch;
+    width: 1px;
+    margin: 2px 4px;
+    background: var(--border-subtle, var(--background-modifier-accent, #3f4147));
+}
