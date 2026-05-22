@@ -163,12 +163,44 @@ function Switcher({ paneIndex, channelId }: { paneIndex: number; channelId: stri
 
     return (
         <>
-            <button className="vcg-sw-trigger" title={name} ref={triggerRef} onClick={() => setOpen(o => !o)}>
+            <button
+                className={open ? "vcg-sw-trigger vcg-sw-trigger-open" : "vcg-sw-trigger"}
+                title={name}
+                ref={triggerRef}
+                onClick={() => setOpen(o => !o)}
+            >
                 <span className="vcg-sw-label">{name}</span>
-                <span className="vcg-sw-caret">▾</span>
+                <ChevronIcon />
             </button>
             {pop}
         </>
+    );
+}
+
+/* ------------------------------------------------------------------ icons -- */
+
+/* Discord-style filled icons (24 viewBox) so the header reads as native
+ * chrome instead of raw text glyphs. */
+
+function ChevronIcon() {
+    return (
+        <svg className="vcg-sw-caret" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+                fill="currentColor"
+                d="M5.3 9.3a1 1 0 0 1 1.4 0l5.3 5.29 5.3-5.3a1 1 0 1 1 1.4 1.42l-6 6a1 1 0 0 1-1.4 0l-6-6a1 1 0 0 1 0-1.42Z"
+            />
+        </svg>
+    );
+}
+
+function CloseIcon() {
+    return (
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+                fill="currentColor"
+                d="M17.3 18.7a1 1 0 0 0 1.4-1.4L13.4 12l5.3-5.3a1 1 0 0 0-1.4-1.4L12 10.6 6.7 5.3a1 1 0 0 0-1.4 1.4l5.3 5.3-5.3 5.3a1 1 0 1 0 1.4 1.4l5.3-5.3 5.3 5.3Z"
+            />
+        </svg>
     );
 }
 
@@ -183,8 +215,9 @@ function PaneHeader({ id, index }: { id: string | null; index: number; }) {
             <button
                 className="vcg-head-btn vcg-head-close"
                 title="Close pane"
+                aria-label="Close pane"
                 onClick={() => store.closePane(index)}
-            >✕</button>
+            ><CloseIcon /></button>
         </div>
     );
 }
