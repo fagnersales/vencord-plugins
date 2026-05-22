@@ -10,6 +10,7 @@ shared. The plugins are **symlinked** into a Vencord checkout to build.
 | Plugin | What it does |
 |---|---|
 | **ChatGrid** | Native split-view — N real Discord chats side by side, each a full native chat (real composer, emoji, attachments). `Ctrl+Shift+G` adds a pane; drag the dividers to resize; per-pane header switches or closes the channel. |
+| **SlimChatInput** | Hides the emoji, sticker, GIF & gift buttons from the chat input to reclaim width; the four actions move into the `+` menu. |
 | **MessageTimestamps** | Always shows timestamps on grouped messages, plus a relative-age decoration. |
 | **HideDMSidebar** | Toggles the DM / private-channels panel via a button on the server bar. |
 | **HideActiveNow** | Hides the "Active Now" panel on the Friends page. |
