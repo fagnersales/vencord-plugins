@@ -16,6 +16,7 @@ shared. The plugins are **symlinked** into a Vencord checkout to build.
 | **HideActiveNow** | Hides the "Active Now" panel on the Friends page. |
 | **HideSidebarTabs** | Hides Friends / Library / Nitro / Shop / Quests in the DM sidebar; keeps Friends and Message Requests when they show a badge. |
 | **DMHeaderMenu** | Collapses the 1:1 DM header toolbar (Call / Video / Pinned / Add Friends / Profile + search) into a single `⋯` dropdown that keeps Discord's own buttons. |
+| **HideAkaBadge** | Removes the "AKA" pill and alias names from the DM channel header. |
 
 ## Install (one line — for everyone)
 
